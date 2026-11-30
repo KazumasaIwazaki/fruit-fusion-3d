@@ -24,6 +24,7 @@
     <div class="container nav-inner">
       <a class="nav-logo" href="#top"><img src="assets/images/icon.png" width="32" height="32" alt="">Fruit Fusion 3D</a>
       <div class="nav-links">
+        <a href="#event" id="nav-event" hidden>イベント</a>
         <a href="#features">特徴</a>
         <a href="#howto">遊び方</a>
         <a href="#modes">モード</a>
@@ -55,6 +56,27 @@
   </header>
 
   <main>
+    <!--
+      イベントの告知。中身は下の <script> の EVENTS から、見ている時刻に合わせて組み立てる。
+      開催中のイベントがあればそれを、無ければ次に始まるイベントを「まもなく開催」で出す。
+      どれにも当たらなければ（全部終わったら）セクションごと出さない。
+    -->
+    <section class="section event" id="event" hidden>
+      <div class="container narrow">
+        <div class="event-card">
+          <p class="event-status" id="event-status"></p>
+          <h2 class="event-title"><span class="event-icon" id="event-icon" aria-hidden="true"></span><span id="event-name"></span></h2>
+          <p class="event-period" id="event-period"></p>
+          <p class="event-lead" id="event-lead"></p>
+          <h3>期間限定アイテム</h3>
+          <ul class="event-items" id="event-items"></ul>
+          <h3>シーズンクエストの報酬</h3>
+          <p class="event-note">期間中のクエストをクリアするとシーズンポイントが貯まり、無料でもらえます。</p>
+          <ul class="event-rewards" id="event-rewards"></ul>
+        </div>
+      </div>
+    </section>
+
     <!-- 特徴 -->
     <section class="section" id="features">
       <div class="container">
@@ -337,6 +359,91 @@
   </footer>
 
   <script>
+    // イベントの告知。
+    // 日程と限定品はゲーム本体の src/shared/Config/SeasonConfig.luau（と ShopConfig.luau の表示名）を写す。
+    // ゲーム側の日程を変えたら、ここも合わせて直す。期間は UTC で書く（ゲーム側と同じ）。
+    // 開始の早い順に並べる。終わったイベントは残しておいても表示されない。
+    (function () {
+      var EVENTS = [
+        {
+          icon: '🎄',
+          name: 'クリスマス',
+          startsAt: Date.UTC(2026, 10, 25),
+          endsAt: Date.UTC(2026, 11, 26),
+          items: [
+            ['フルーツスキン', 'クリスマス'],
+            ['フルーツの顔', 'ゆきだるま'],
+            ['農園の飾り', '雪だるま'],
+            ['農園の飾り', 'サンタクロース'],
+            ['背景', '雪の降る夜'],
+            ['背景', 'サンタのそり'],
+            ['テーマ', '雪の広場'],
+            ['テーマ', 'サンタの村']
+          ],
+          rewards: [[600, 'ベンチ'], [1800, '雪だるま']]
+        },
+        {
+          icon: '🎍',
+          name: 'お正月',
+          startsAt: Date.UTC(2027, 0, 1),
+          endsAt: Date.UTC(2027, 0, 15),
+          items: [
+            ['フルーツスキン', 'お正月'],
+            ['フルーツの顔', 'おめでとう'],
+            ['農園の飾り', '門松'],
+            ['農園の飾り', '鏡餅'],
+            ['背景', '初日の出'],
+            ['背景', '凧あげ'],
+            ['テーマ', '神社の境内'],
+            ['テーマ', 'お正月の町']
+          ],
+          rewards: [[600, '噴水'], [1800, '門松']]
+        }
+      ];
+
+      var section = document.getElementById('event');
+      if (!section) return;
+      var now = Date.now();
+      var event = null;
+      var upcoming = false;
+      for (var i = 0; i < EVENTS.length; i++) {
+        var e = EVENTS[i];
+        if (now >= e.startsAt && now < e.endsAt) { event = e; upcoming = false; break; }
+        if (now < e.startsAt && !event) { event = e; upcoming = true; }
+      }
+      if (!event) return;
+
+      var fmt = new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit'
+      });
+      function text(id, value) { document.getElementById(id).textContent = value; }
+      function list(id, rows) {
+        var ul = document.getElementById(id);
+        rows.forEach(function (row) {
+          var li = document.createElement('li');
+          var label = document.createElement('span');
+          label.className = 'event-label';
+          label.textContent = row[0];
+          li.append(label, row[1]);
+          ul.appendChild(li);
+        });
+      }
+
+      section.classList.toggle('is-upcoming', upcoming);
+      text('event-status', upcoming ? 'まもなく開催' : '開催中');
+      text('event-icon', event.icon);
+      text('event-name', event.name + 'イベント');
+      text('event-period', fmt.format(event.startsAt) + ' 〜 ' + fmt.format(event.endsAt) + '（日本時間）');
+      text('event-lead', upcoming
+        ? '期間中はショップに限定アイテムが並び、限定のシーズンクエストに挑戦できます。'
+        : 'ショップに限定アイテムが並んでいます。限定のシーズンクエストにも挑戦しよう。');
+      list('event-items', event.items);
+      list('event-rewards', event.rewards.map(function (r) { return [r[0].toLocaleString('ja-JP') + ' pt', r[1]]; }));
+
+      section.hidden = false;
+      document.getElementById('nav-event').hidden = false;
+    })();
+
     // お問い合わせフォーム: ボタンが押されたときだけ Google フォームを読み込む
     (function () {
       var box = document.getElementById('contact-embed');
